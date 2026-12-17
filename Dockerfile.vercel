@@ -1,4 +1,4 @@
-```dockerfile
+
 # Build stage
 FROM maven:3.9.9-eclipse-temurin-17 AS build
 
@@ -30,4 +30,3 @@ EXPOSE 8080
 
 # Start Spring Boot
 ENTRYPOINT ["sh", "-c", "java -Dserver.port=${PORT:-8080} -jar app.jar"]
-```
