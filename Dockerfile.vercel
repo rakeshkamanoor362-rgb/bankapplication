@@ -1,25 +1,31 @@
-# Build QuizApp with Maven and Java 21
-FROM maven:3.9.9-eclipse-temurin-21 AS build
+# Build stage
+FROM maven:3.9.9-eclipse-temurin-17 AS build
 
 WORKDIR /app
 
+# Copy Maven configuration
 COPY pom.xml .
 
-# QuizApp.java is stored in the GitHub repository root.
-# Place it in Maven's expected package directory during the image build.
-RUN mkdir -p src/main/java/com/example/quiz
-COPY QuizApp.java src/main/java/com/example/quiz/QuizApp.java
+# Create Java package directory
+RUN mkdir -p src/main/java/com/example/bank
 
-RUN mvn -B -DskipTests clean package
+# Copy Java source file
+COPY BankApplication.java src/main/java/com/example/bank/BankApplication.java
 
-# Run the executable Spring Boot JAR
-FROM eclipse-temurin:21-jre
+# Build application
+RUN mvn -B clean package -DskipTests
+
+# Runtime stage
+FROM eclipse-temurin:17-jre
 
 WORKDIR /app
 
-COPY --from=build /app/target/quiz-app-1.0.0.jar app.jar
+# Copy executable JAR
+COPY --from=build /app/target/novabank.jar app.jar
 
 ENV PORT=8080
+
 EXPOSE 8080
 
+# Start Spring Boot
 ENTRYPOINT ["sh", "-c", "java -Dserver.port=${PORT:-8080} -jar app.jar"]
