@@ -484,8 +484,10 @@ class PageController {
 <title>NovaBank · Banking, simplified</title>
 <script>
   (function () {
-    var t = localStorage.getItem("nb.theme");
-    if (t) document.documentElement.dataset.theme = t;
+    try {
+      var t = localStorage.getItem("nb.theme");
+      if (t) document.documentElement.dataset.theme = t;
+    } catch (e) { /* storage unavailable */ }
   })();
 </script>
 <style>
@@ -906,6 +908,14 @@ const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const FIELDS = { toAccount: "#to-account", amount: "#amount", note: "#note" };
 const SU = { name: "#su-name", username: "#su-user", password: "#su-pass", confirm: "#su-confirm" };
 
+/* Storage that never throws. Some browsers block localStorage in private
+   mode, sandboxed iframes, and embedded previews. */
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
+  remove(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
@@ -927,7 +937,7 @@ const debounce = (fn, ms) => {
 };
 
 const state = {
-  token: localStorage.getItem(KEY.token),
+  token: store.get(KEY.token),
   profile: null,
   filter: "all", query: "", page: 0, hasMore: false, rows: [], listSeq: 0,
   notices: [], seenNotices: new Set(), noticesReady: false,
@@ -1050,7 +1060,7 @@ async function signOut(expired = false) {
   if (state.token && !expired) {
     try { await api("/auth/logout", { method: "POST" }); } catch { /* ignore */ }
   }
-  localStorage.removeItem(KEY.token);
+  store.remove(KEY.token);
   state.token = null;
   state.profile = null;
   state.rows = [];
@@ -1067,7 +1077,7 @@ async function signOut(expired = false) {
 
 function startSession(data, message) {
   state.token = data.token;
-  localStorage.setItem(KEY.token, data.token);
+  store.set(KEY.token, data.token);
   state.profile = data.profile;
   showApp();
   if (message) toast(message, "success");
@@ -1186,7 +1196,7 @@ function renderProfile() {
 }
 
 function paintBalance() {
-  const hidden = localStorage.getItem(KEY.hide) === "1";
+  const hidden = store.get(KEY.hide) === "1";
   const cents = Number($("#balance").dataset.cents || 0);
   const btn = $("#toggle-balance");
   $("#balance").textContent = hidden ? "••••••" : usd(cents);
@@ -1196,8 +1206,8 @@ function paintBalance() {
 }
 
 $("#toggle-balance").addEventListener("click", () => {
-  const hidden = localStorage.getItem(KEY.hide) === "1";
-  localStorage.setItem(KEY.hide, hidden ? "0" : "1");
+  const hidden = store.get(KEY.hide) === "1";
+  store.set(KEY.hide, hidden ? "0" : "1");
   paintBalance();
 });
 
@@ -1512,7 +1522,7 @@ $("#theme").addEventListener("click", () => {
   const dark = set ? set === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
   const next = dark ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  localStorage.setItem(KEY.theme, next);
+  store.set(KEY.theme, next);
 });
 
 /* ---------- Polling ---------- */
